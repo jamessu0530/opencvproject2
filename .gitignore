@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+
+# Generated outputs
+outputs_teacher/
+v1_result.png
+v2_result.png
+
+# OS/editor
+.DS_Store
