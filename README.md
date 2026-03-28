@@ -8,6 +8,8 @@
   - 只含 Version 1（分開版）
 - `version2_y_channel.py`
   - 只含 Version 2（分開版）
+- `compare_outputs.py`
+  - 產生兩張 **12 格總覽圖**（3 張測試圖 × 原圖與 k=1,5,10）：`version1_grid_12.png`、`version2_grid_12.png`（選用）
 - `report_template.md`
   - 可直接填寫的報告架構
 
@@ -16,7 +18,7 @@
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements-pytorch.txt
+pip install -r requirements.txt
 ```
 
 ## 準備測試圖
@@ -44,14 +46,33 @@ input_images/
 
 ## 分開執行版本（你要的）
 
-Version 1：
+Version 1（`DepthwiseConvModel` 與老師範本相同；會用迴圈一次處理 `TestImage1/2/3.jpg`）：
 
 ```bash
-python version1_depthwise.py --image TestImage1.jpg --k 0.5 --save v1_result.png
+python version1_depthwise.py
 ```
 
-Version 2：
+輸出目錄：`outputs_v1/`  
+每張測試圖會對 **k = 1, 5, 10** 各存一檔，例如 `TestImage1_v1_k1.png`、`TestImage1_v1_k5.png`、`TestImage1_v1_k10.png`（只存檔，不跳出視窗）。
+
+Version 2（`ColorSpaceTransformModel` 與老師範本相同；迴圈處理 `TestImage1/2/3.jpg`）：
 
 ```bash
-python version2_y_channel.py --image TestImage1.jpg --k 0.5 --save v2_result.png
+python version2_y_channel.py
 ```
+
+輸出目錄：`outputs_v2/`  
+同樣對 **k = 1, 5, 10** 各存一檔，例如 `TestImage1_v2_k1.png` …（只存檔，不跳出視窗）。
+
+## 12 格總覽圖（選用）
+
+先跑完 Version 1、Version 2 產生 `outputs_v1/`、`outputs_v2/` 後：
+
+```bash
+python compare_outputs.py
+```
+
+會在 `outputs_compare/` 產生兩張 PNG：
+
+- `version1_grid_12.png`：3 列（TestImage1～3）× 4 欄（Original、k=1、k=5、k=10）
+- `version2_grid_12.png`：同上（Version 2 結果）

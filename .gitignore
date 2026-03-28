@@ -4,6 +4,9 @@ __pycache__/
 
 # Generated outputs
 outputs_teacher/
+outputs_v1/
+outputs_v2/
+outputs_compare/
 v1_result.png
 v2_result.png
 

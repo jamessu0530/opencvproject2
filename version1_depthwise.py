@@ -1,33 +1,36 @@
-#!/usr/bin/env python3
-import argparse
-
-import cv2
-import matplotlib.pyplot as plt
-import numpy as np
 import torch
 import torch.nn as nn
 import torchvision.transforms as transforms
+import cv2
+import numpy as np
+import matplotlib.pyplot as plt
+from PIL import Image
+from pathlib import Path
 
-
+# Define Depthwise Convolution Model
 class DepthwiseConvModel(nn.Module):
     def __init__(self):
-        super().__init__()
-        self.depthwise_conv = nn.Conv2d(
-            in_channels=3,
-            out_channels=3,
-            kernel_size=5,
-            padding=2,
-            groups=3,
-            bias=False,
-        )
+        super(DepthwiseConvModel, self).__init__()
+        self.depthwise_conv = nn.Conv2d(in_channels=3, out_channels=3, kernel_size=5, padding=2, groups=3, bias=False)
 
     def forward(self, x, k):
-        x1 = self.depthwise_conv(x)
-        return x + k * (x - x1)
+        x1 = self.depthwise_conv(x)  # Apply depthwise convolution
+        return x + k * (x - x1)  # Apply the transformation
 
 
-def get_gaussian_5x5():
-    k = np.array(
+# 三張測試圖（作業要求）
+TEST_IMAGES = ["TestImage1.jpg", "TestImage2.jpg", "TestImage3.jpg"]
+
+# 與老師範例相同的 k 值（觀察銳化強度）
+K_VALUES = [1.0, 5.0, 10.0]
+
+# Initialize Model（只做一次，權重也只設一次）
+model = DepthwiseConvModel()
+model.eval()  # Set to evaluation mode
+
+# set Gaussian weights to depthwise_conv
+with torch.no_grad():
+    g = np.array(
         [
             [1, 4, 6, 4, 1],
             [4, 16, 24, 16, 4],
@@ -37,50 +40,38 @@ def get_gaussian_5x5():
         ],
         dtype=np.float32,
     ) / 256.0
-    # depthwise conv weight shape: [3, 1, 5, 5]
-    return torch.from_numpy(np.stack([k, k, k], axis=0)).unsqueeze(1)
+    model.depthwise_conv.weight.copy_(torch.from_numpy(np.stack([g, g, g], axis=0)).unsqueeze(1))
 
+transform = transforms.Compose([
+    transforms.ToTensor()
+])
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--image", default="TestImage1.jpg")
-    parser.add_argument("--k", type=float, default=0.5)
-    parser.add_argument("--save", default="v1_result.png")
-    args = parser.parse_args()
+out_dir = Path("outputs_v1")
+out_dir.mkdir(parents=True, exist_ok=True)
 
-    img = cv2.imread(args.image)
+for image_path in TEST_IMAGES:
+    # Load Image
+    img = cv2.imread(image_path)
     if img is None:
-        raise FileNotFoundError(f"Cannot read image: {args.image}")
+        print(f"[WARN] 讀不到檔案，略過: {image_path}")
+        continue
     img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
 
-    transform = transforms.Compose([transforms.ToTensor()])
-    img_tensor = transform(img).unsqueeze(0)
+    # Convert image to tensor
+    img_tensor = transform(img).unsqueeze(0)  # Add batch dimension
 
-    model = DepthwiseConvModel().eval()
-    with torch.no_grad():
-        model.depthwise_conv.weight.copy_(get_gaussian_5x5())
+    stem = Path(image_path).stem
 
-    k_value = torch.tensor([[args.k]], dtype=torch.float32)
-    with torch.no_grad():
-        output = model(img_tensor, k_value)
+    for k in K_VALUES:
+        k_value = torch.tensor([[k]], dtype=torch.float32)
+        with torch.no_grad():
+            output = model(img_tensor, k_value)
 
-    output_img = output.squeeze().permute(1, 2, 0).numpy()
-    output_img = np.clip(output_img * 255, 0, 255).astype(np.uint8)
+        output_img = output.squeeze().permute(1, 2, 0).numpy()
+        output_img = np.clip(output_img * 255, 0, 255).astype(np.uint8)
 
-    cv2.imwrite(args.save, cv2.cvtColor(output_img, cv2.COLOR_RGB2BGR))
+        result_path = out_dir / f"{stem}_v1_k{int(k)}.png"
+        cv2.imwrite(str(result_path), cv2.cvtColor(output_img, cv2.COLOR_RGB2BGR))
+        print(f"[OK] {image_path} k={k} -> {result_path}")
 
-    plt.figure(figsize=(8, 3))
-    plt.subplot(1, 2, 1)
-    plt.imshow(img)
-    plt.axis(False)
-    plt.title("Original")
-    plt.subplot(1, 2, 2)
-    plt.imshow(output_img)
-    plt.axis(False)
-    plt.title("Version 1 (Sharpened)")
-    plt.tight_layout()
-    plt.show()
-
-
-if __name__ == "__main__":
-    main()
+print(f"完成。共 {len(TEST_IMAGES)} 張測試圖 × {len(K_VALUES)} 種 k，輸出於 {out_dir}/（僅存檔，不跳視窗）")
